@@ -1,3 +1,14 @@
+---
+date: '2026-12-23T18:07:59+05:30'
+draft: false
+title: 'How to Build a SQL Skill for MSSQL Liquibase Automation'
+description: 'Learn how to build a production-ready SQL skill for MSSQL Liquibase scripts using strict templates, a Python-generated schema.md file, and rule-based SQL validation.'
+cover:
+  image: 'cover.jpeg'
+  relative: false
+# Add this line for better RSS compatibility:
+images: ["cover.jpg"]
+---
 # How I Built a Schema-Aware SQL Skill for Cursor
 
 AI coding assistants are good at generating SQL, but there's one problem I kept running into: **AI doesn't know my application's database schema.**
