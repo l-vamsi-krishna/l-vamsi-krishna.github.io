@@ -1,117 +1,115 @@
----
-date: '2026-12-23T18:07:59+05:30'
-draft: false
-title: 'How to Build a SQL Skill for MSSQL Liquibase Automation'
-description: 'Learn how to build a production-ready SQL skill for MSSQL Liquibase scripts using strict templates, a Python-generated schema.md file, and rule-based SQL validation.'
-cover:
-  image: 'cover.jpeg'
-  relative: false
-# Add this line for better RSS compatibility:
-images: ["cover.jpg"]
----
-# How I Built a SQL Skill That Generates Production-Ready Liquibase Scripts
+# How I Built a Schema-Aware SQL Skill for Cursor
 
-Building database scripts for enterprise systems is repetitive, high-stakes work. One missed schema prefix or one guessed data type can break deployments, delay releases, and create avoidable rework.
+AI coding assistants are good at generating SQL, but there's one problem I kept running into: **AI doesn't know my application's database schema.**
 
-AI can generate the queries based on prompt, but i need to provide table structure everytime for AI to know the exact table name, columns and data types.  
-For any view or Stored procedure, i should provide multiple table details, which is cumbersome.  
-So I wrote a python script to generate schema.md file, which will query the INFORMATION.SCHEMA to fetch the table and columns metadata. The metadata query is filtered with my appication name prefix (We provide app name as prefix to table names), so only my application tables are written to schema.md file. This will avoid guess work for AI.
-I don't need to provide exact table names also. While creating a view with join between tables, AI can use FK and PK columns (as we follow naming conventions) to identify the join condition.
+Every time I needed a query, I had to provide the table names, columns, and data types. For simple queries, this was manageable. But when creating views or stored procedures involving multiple tables, providing all that information became tedious.
 
-I created a custom SQL Skill that helps generate and review MSSQL Liquibase scripts with strict guardrails.
+I wanted to avoid repeating the same context in every prompt, so I built a custom SQL Skill for Cursor.
 
-> Note: This post intentionally masks all sensitive information with fake sample data.
+## 1. Making AI Aware of My Database Schema
 
-## The Problem
+I started by writing a Python script that queries SQL Server's `INFORMATION_SCHEMA` to extract table and column metadata.
 
-I needed a reliable way to:
+In our application, table names follow an application-specific prefix. I used this convention to filter the metadata and generate a Markdown file containing only the relevant tables.
 
-- Generate MSSQL scripts faster
-- Enforce SQL conventions consistently
-- Reduce review cycles for avoidable formatting and standards issues
+For example, the generated `schema.md` contains information like:
 
-Manual script writing was slowing delivery and introducing predictable mistakes.
+```text
+ANALYTICS_CUSTOMER
+  CUSTOMER_ID     int
+  CUSTOMER_NAME   nvarchar(200)
+  EMAIL           nvarchar(255)
 
-## The Skill Approach
+ANALYTICS_ORDER
+  ORDER_ID        int
+  CUSTOMER_ID     int
+  ORDER_DATE      datetime2
+```
 
-The skill is designed to be deterministic: it reads authoritative sources, follows fixed templates, and applies mandatory rules every time.
+*All database objects in this article use fictional names.*
 
-### 1) Always read source-of-truth files first
+I then configured my Cursor Skill to read this file whenever it generates SQL.
 
-Before script generation, the skill reads:
+Now, instead of providing table structures, I can simply ask:
 
-- A templates document
-- A schema reference document
+> Create a view combining customer details with their orders.
 
-Masked example paths:
+The AI can look up the relevant tables and columns from `schema.md`.
 
-- `C:/Users/analyst.user/OneDrive - AcmeHealth/Desktop/Notes/SQL_Templates.md`
-- `C:/Users/analyst.user/OneDrive - AcmeHealth/Desktop/Workspace/ANALYTICS_schema.md`
+Since our application follows naming conventions for primary and foreign key columns, AI can also infer possible join conditions. Of course, these relationships still need to be verified.
 
-This avoids "best guess" SQL and keeps output aligned with real structures.
+**Why a Markdown file instead of connecting AI directly to the database?**
 
-### 2) Apply non-negotiable SQL standards
+Our database schema doesn't change frequently, so I didn't see a need to query it for every request. I can regenerate the file whenever the schema changes.
 
-Every generated/reviewed script enforces rules such as:
+This keeps the approach simple and avoids unnecessary database access.
 
-- Prefix table/view references with `dbo.` or `[dbo].`
-- Use `WITH (NOLOCK)` in all `SELECT` and `JOIN` source tables for views and DML
-- Restrict references to approved schema objects only
-- Ignore disallowed external schema patterns
-- Use clear and consistent table aliases
+## 2. Adding SQL Standards and Liquibase Templates
 
-If a review request violates these rules, the skill marks the script as failed.
+Once I had the schema reference working, I extended the Skill to handle another repetitive task: following our project's SQL and Liquibase conventions.
 
-### 3) Standardize Liquibase formatting
+We already had templates for different types of SQL scripts. I made these templates available to the Skill and added instructions to follow our existing standards.
 
-Every output includes a required Liquibase header and strict delimiter handling.
+Some of these include:
 
-Masked example:
+- Using `dbo.` prefixes for table and view references.
+- Applying `WITH (NOLOCK)` where required by our project conventions.
+- Following consistent table alias conventions.
+- Restricting references to approved database objects.
+- Using predefined Liquibase changeset headers and delimiters.
+
+For example, our Liquibase scripts follow this format:
 
 ```sql
 --liquibase formatted sql
 --changeset dev.user:102 endDelimiter:~~~
-```
 
-Each logical changeset must end with:
+-- SQL statements
 
-```sql
 ~~~
 ```
 
-### 4) Enforce a predictable file naming convention
-
-The skill uses a strict file-name format so files remain traceable across release processes:
+We also follow a specific file naming convention:
 
 ```text
 {major}_{minor}_MSSQLSERVER_{ACTION}_{OBJECT}_{REL_VERSION}_{WORKITEM}_{AUTHOR}.sql
 ```
 
-Masked example:
+Instead of remembering or specifying these details every time, I let the Skill reference the existing templates.
 
-```text
-01_19_MSSQLSERVER_BACKUP_CUSTOMER_PROFILE_REL_21_00_00_WI-65172_DEVUSER.sql
-```
+The Skill can also help review scripts against these conventions, although generated SQL still requires developer validation.
 
-## Why This Works
+## 3. How I Use It
 
-This skill reduces variation where variation is expensive:
+My workflow is now straightforward:
 
-- **Speed:** less time spent on boilerplate
-- **Quality:** fewer review comments on standards
-- **Safety:** less risk of invalid object references
-- **Consistency:** predictable scripts across contributors
+1. **Maintain the schema reference:** Run the Python script when database structures change.
+2. **Describe the requirement:** Ask Cursor to create or modify a SQL object.
+3. **Generate the script:** The Skill uses the schema reference and SQL templates.
+4. **Review the output:** Verify the SQL logic, inferred joins, and deployment requirements.
 
-## What Teams Can Reuse
+The biggest difference is that my prompts can focus on *what I want to build* rather than explaining *how my database is structured*.
 
-Even if your environment differs, this pattern is portable:
+## 4. What I Learned
 
-1. Keep templates and schema docs as mandatory inputs
-2. Encode review rules as hard checks, not suggestions
-3. Standardize naming and change-set metadata
+A few things stood out while building this:
 
-## Final Thought
+**1. Better context makes AI more useful.**
 
-A SQL generator is only as good as its guardrails. The biggest win was not just generating scripts faster, it was ensuring every script is aligned with team standards before it reaches deployment.
+Instead of writing increasingly detailed prompts, I found it more practical to maintain a reusable reference containing the information AI needs.
 
-If you are building similar automation, start with strict rules first and generation second. That order is what makes the output production-ready.
+**2. Existing templates are worth reusing.**
+
+I didn't need AI to invent SQL conventions. Our project already had them. I just needed a way to make those conventions available consistently.
+
+**3. Simple solutions can be enough.**
+
+I could have connected AI directly to SQL Server for live metadata access, but a locally generated Markdown file solved my problem without additional integration.
+
+## Final Thoughts
+
+What started as a way to avoid repeatedly copying table structures into prompts turned into a reusable SQL Skill for generating MSSQL Liquibase scripts.
+
+It doesn't replace SQL reviews or testing, but it helps me spend less time providing database context and correcting repetitive formatting issues.
+
+**My biggest takeaway: Sometimes, making AI more effective isn't about writing better prompts. It's about giving it the right context to work with.**
