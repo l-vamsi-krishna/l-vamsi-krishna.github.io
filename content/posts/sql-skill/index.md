@@ -1,8 +1,8 @@
 ---
 date: '2026-12-23T18:07:59+05:30'
 draft: true
-title: 'SQL Skill'
-description: 'SQL Skill for Cursor IDE'
+title: 'How to Build a SQL Skill for MSSQL Liquibase Automation'
+description: 'Learn how to build a production-ready SQL skill for MSSQL Liquibase scripts using strict templates, a Python-generated schema.md file, and rule-based SQL validation.'
 cover:
   image: 'cover.jpeg'
   relative: false
@@ -13,16 +13,21 @@ images: ["cover.jpg"]
 
 Building database scripts for enterprise systems is repetitive, high-stakes work. One missed schema prefix or one guessed data type can break deployments, delay releases, and create avoidable rework.
 
-To solve this, I created a custom SQL Skill that helps generate and review MSSQL Liquibase scripts with strict guardrails.
+AI can generate the queries based on prompt, but i need to provide table structure everytime for AI to know the exact table name, columns and data types.  
+For any view or Stored procedure, i should provide multiple table details, which is cumbersome.  
+So I wrote a python script to generate schema.md file, which will query the INFORMATION.SCHEMA to fetch the table and columns metadata. The metadata query is filtered with my appication name prefix (We provide app name as prefix to table names), so only my application tables are written to schema.md file. This will avoid guess work for AI.
+I don't need to provide exact table names also. While creating a view with join between tables, AI can use FK and PK columns (as we follow naming conventions) to identify the join condition.
+
+I created a custom SQL Skill that helps generate and review MSSQL Liquibase scripts with strict guardrails.
 
 > Note: This post intentionally masks all sensitive information with fake sample data.
 
 ## The Problem
 
-Our team needed a reliable way to:
+I needed a reliable way to:
 
 - Generate MSSQL scripts faster
-- Enforce team SQL conventions consistently
+- Enforce SQL conventions consistently
 - Reduce review cycles for avoidable formatting and standards issues
 
 Manual script writing was slowing delivery and introducing predictable mistakes.
@@ -44,7 +49,6 @@ Masked example paths:
 - `C:/Users/analyst.user/OneDrive - AcmeHealth/Desktop/Workspace/ANALYTICS_schema.md`
 
 This avoids "best guess" SQL and keeps output aligned with real structures.
-I wrote a python script which generates the schema file, I manually run the script to get the updated schema as when required.
 
 ### 2) Apply non-negotiable SQL standards
 
@@ -105,7 +109,6 @@ Even if your environment differs, this pattern is portable:
 1. Keep templates and schema docs as mandatory inputs
 2. Encode review rules as hard checks, not suggestions
 3. Standardize naming and change-set metadata
-4. Fail fast on policy violations
 
 ## Final Thought
 
