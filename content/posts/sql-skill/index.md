@@ -1,6 +1,6 @@
 ---
 date: '2026-12-23T18:07:59+05:30'
-draft: true
+draft: false
 title: 'How to Build a SQL Skill for MSSQL Liquibase Automation'
 description: 'Learn how to build a production-ready SQL skill for MSSQL Liquibase scripts using strict templates, a Python-generated schema.md file, and rule-based SQL validation.'
 cover:
